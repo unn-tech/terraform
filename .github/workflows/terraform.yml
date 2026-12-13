@@ -24,7 +24,17 @@ jobs:
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
-          aws-region: ap-south-1
+          aws-region: ap-south-1      
+      - name: Check AWS Role ARN
+        env:
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+        run: |
+          if [ -z "$AWS_ROLE_ARN" ]; then
+            echo "ERROR: AWS_ROLE_ARN variable is missing"
+            exit 1
+          fi
+          echo "AWS_ROLE_ARN variable is configured"
+      
 
       - name: Verify AWS identity
         run: aws sts get-caller-identity
