@@ -1,10 +1,7 @@
 
-name: Terraform ECR Deployment
+name: AWS OIDC Diagnostic
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
@@ -12,47 +9,39 @@ permissions:
   contents: read
 
 jobs:
-  terraform:
-    name: Deploy ECR
+  test-aws:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Check AWS Role ARN
+        env:
+          ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+        run: |
+          if [ -z "$ROLE_ARN" ]; then
+            echo "ERROR: AWS_ROLE_ARN is missing"
+            exit 1
+          fi
+          echo "AWS Role ARN is configured"
+          echo "$ROLE_ARN"
+
+      - name: Check GitHub OIDC availability
+        env:
+          TOKEN_URL: ${{ env.ACTIONS_ID_TOKEN_REQUEST_URL }}
+          TOKEN_TOKEN: ${{ env.ACTIONS_ID_TOKEN_REQUEST_TOKEN }}
+        run: |
+          if [ -z "$TOKEN_URL" ] || [ -z "$TOKEN_TOKEN" ]; then
+            echo "ERROR: GitHub OIDC token request unavailable"
+            exit 1
+          fi
+          echo "GitHub OIDC token request is available"
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
-          aws-region: ap-south-1      
-      - name: Check AWS Role ARN
-        env:
-          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
-        run: |
-          if [ -z "$AWS_ROLE_ARN" ]; then
-            echo "ERROR: AWS_ROLE_ARN variable is missing"
-            exit 1
-          fi
-          echo "AWS_ROLE_ARN variable is configured"
-      
+          aws-region: ap-south-1
+          role-session-name: GitHubTerraformSession
+          debug-logging: true
 
       - name: Verify AWS identity
         run: aws sts get-caller-identity
-
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
-
-      - name: Terraform Init
-        run: terraform init
-
-      - name: Terraform Format
-        run: terraform fmt -check
-
-      - name: Terraform Validate
-        run: terraform validate
-
-      - name: Terraform Plan
-        run: terraform plan -out=tfplan
-
-      - name: Terraform Apply
-        run: terraform apply -auto-approve tfplan
