@@ -1,7 +1,11 @@
 
-name: AWS OIDC Diagnostic
+name: Terraform ECR Deployment
 
 on:
+  push:
+    branches:
+      - main
+
   workflow_dispatch:
 
 permissions:
@@ -9,35 +13,55 @@ permissions:
   contents: read
 
 jobs:
-  test-aws:
+  deploy-ecr:
+    name: Deploy ECR
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check AWS Role ARN
-        env:
-          ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
-        run: |
-          if [ -z "$ROLE_ARN" ]; then
-            echo "ERROR: AWS_ROLE_ARN secret is missing"
-            exit 1
-          fi
-          echo "AWS_ROLE_ARN secret is configured"
+      # 1. Checkout GitHub repository
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
-      - name: Check GitHub OIDC availability
-        run: |
-          if [ -z "$ACTIONS_ID_TOKEN_REQUEST_URL" ] || [ -z "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" ]; then
-            echo "ERROR: GitHub OIDC unavailable"
-            exit 1
-          fi
-          echo "GitHub OIDC is available"
-
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
+      # 2. Configure AWS credentials using GitHub OIDC
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ap-south-1
           role-session-name: GitHubTerraformSession
-          debug-logging: true
 
-      - name: Verify AWS identity
-        run: aws sts get-caller-identity
+      # 3. Verify AWS authentication
+      - name: Verify AWS Identity
+        run: |
+          aws sts get-caller-identity
+
+      # 4. Install Terraform
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      # 5. Initialize Terraform
+      - name: Terraform Init
+        run: |
+          terraform init -input=false
+
+      # 6. Validate Terraform configuration
+      - name: Terraform Validate
+        run: |
+          terraform validate
+
+      # 7. Generate Terraform plan
+      - name: Terraform Plan
+        run: |
+          terraform plan -input=false -out=tfplan
+
+      # 8. Create ECR repository
+      - name: Terraform Apply
+        run: |
+          terraform apply -input=false -auto-approve tfplan
+
+      # 9. Verify ECR repository
+      - name: Verify ECR Repository
+        run: |
+          aws ecr describe-repositories \
+            --repository-names terraform-ecr-demo \
+            --region ap-south-1
