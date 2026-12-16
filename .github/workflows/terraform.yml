@@ -22,7 +22,14 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      # 2. Debug GitHub OIDC Claims
+      # 2. Debug GitHub OIDC Claims      
+      - name: Check OIDC Environment
+        run: |
+          echo "Repository: $GITHUB_REPOSITORY"
+          echo "Branch: $GITHUB_REF"
+          echo "OIDC URL available: ${ACTIONS_ID_TOKEN_REQUEST_URL:+YES}"
+          echo "OIDC token available: ${ACTIONS_ID_TOKEN_REQUEST_TOKEN:+YES}"
+      
       - name: Debug GitHub OIDC Claims
         shell: bash
         run: |
